@@ -1,0 +1,4 @@
+- insert:
+    - id: session-hive
+      name: '@local/dsh-session-hive'
+      config: {}

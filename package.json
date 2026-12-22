@@ -1,0 +1,147 @@
+{
+  "name": "@local/dsh-session-hive",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "description": "给 DSH 内部的会话之间拉群：建群、拉人、发言，未读卡显示在各会话上下文里，并附一个微信式的 dsh-go 原生面板。",
+  "exports": {
+    ".": "./index.js",
+    "./store": "./store.js",
+    "./panel": "./panel.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "store.js",
+    "panel.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "assets",
+    "icon.svg",
+    "README.md"
+  ],
+  "engines": {
+    "dsh": "^0.3.0-rc.2"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "dshGo": {
+    "v": 1,
+    "title": {
+      "zh": "会话蜂巢",
+      "en": "Session hive"
+    },
+    "icon": "chat",
+    "assets": "assets",
+    "contributes": {
+      "panels": [
+        {
+          "id": "hive",
+          "title": {
+            "zh": "会话蜂巢",
+            "en": "Session hive"
+          },
+          "icon": "chat",
+          "placement": [
+            "plugin",
+            "features",
+            "chat.panel",
+            "session.tab"
+          ],
+          "presentation": "page"
+        }
+      ],
+      "chat.header.actions": [
+        {
+          "id": "hive-header",
+          "label": {
+            "zh": "会话蜂巢",
+            "en": "Hive"
+          },
+          "icon": "chat",
+          "panel": "hive"
+        }
+      ],
+      "composer.actions": [
+        {
+          "id": "hive-compose",
+          "label": {
+            "zh": "蜂巢",
+            "en": "Hive"
+          },
+          "icon": "chat",
+          "effect": {
+            "type": "open",
+            "page": "panel:hive"
+          }
+        }
+      ],
+      "composer.strip": [
+        {
+          "id": "hive-unread",
+          "icon": "chat",
+          "text": {
+            "zh": "蜂巢",
+            "en": "Hive"
+          },
+          "panel": "hive"
+        }
+      ],
+      "composer.tools": [
+        {
+          "id": "hive-open",
+          "label": {
+            "zh": "蜂巢",
+            "en": "Hive"
+          },
+          "icon": "chat",
+          "panel": "hive"
+        }
+      ],
+      "settings.items": [
+        {
+          "id": "hive-settings",
+          "group": "plugins",
+          "kind": "panel",
+          "label": {
+            "zh": "会话蜂巢",
+            "en": "Session hive"
+          },
+          "subtitle": {
+            "zh": "会话群聊与设置",
+            "en": "Session group chats"
+          },
+          "icon": "chat",
+          "panel": "hive"
+        }
+      ],
+      "canvases": [
+        {
+          "id": "hive-wechat",
+          "title": {
+            "zh": "会话蜂巢·微信",
+            "en": "Hive WeChat"
+          },
+          "icon": "chat",
+          "root": "canvas",
+          "entry": "index.html",
+          "placement": [
+            "plugin",
+            "features"
+          ],
+          "presentation": "page",
+          "fallbackPanel": "hive"
+        }
+      ]
+    },
+    "capabilities": [
+      "canvas"
+    ]
+  }
+}

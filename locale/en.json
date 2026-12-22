@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Session hive",
+    "description": "Group chats between DSH sessions: create a group, pull sessions in, and post messages. Members get an unread card in context and decide whether to read; includes a WeChat-style dsh-go panel.",
+    "detail": "docs/DETAIL.md"
+  }
+}
