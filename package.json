@@ -1,7 +1,6 @@
 {
-  "name": "@local/dsh-session-hive",
+  "name": "@125870/dsh-session-hive",
   "version": "0.4.0",
-  "private": true,
   "type": "module",
   "description": "给 DSH 内部的会话之间拉群：建群、拉人、发言，未读卡显示在各会话上下文里，并附一个微信式的 dsh-go 原生面板。",
   "exports": {
@@ -18,9 +17,9 @@
     "panel.js",
     "cordis.patch.yml",
     "locale/*.json",
-    "docs",
     "assets",
     "icon.svg",
+    "canvas",
     "README.md"
   ],
   "engines": {
@@ -143,5 +142,13 @@
     "capabilities": [
       "canvas"
     ]
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/125870/dsh-session-hive"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
   }
 }

@@ -11,14 +11,23 @@
 
 ## 安装
 
-在 DSH 的 profile 里加一行（示例 `profile/cordis.patch.yml`）：
+**从 GitHub Packages（npm）安装**（已发布 `@125870/dsh-session-hive`）：
+
+```bash
+# 1) 登录 GitHub Packages npm（需要一个有 read:packages 的 GitHub token）
+npm login --registry=https://npm.pkg.github.com --scope=@125870
+# 2) 在 DSH 的 profile 里安装（或 pnpm add）
+npm install @125870/dsh-session-hive --registry=https://npm.pkg.github.com
+```
+
+然后在 profile 的 `cordis.patch.yml` 里加一行：
 
 ```yaml
 - id: session-hive
-  name: "@local/dsh-session-hive"
+  name: "@125870/dsh-session-hive"
 ```
 
-或者把本目录放到 dsh 能解析的位置后，在插件管理里启用 `include:session-hive`。
+**从源码安装**：把本目录放到 dsh 能解析的位置（或 `link:` 进 profile），同样在 `cordis.patch.yml` 里用上面的行，或者在插件管理里启用 `include:session-hive`。
 要求 `engines.dsh >= 0.3.0-rc.2`，dsh-go App 2.2.0 起有原生界面。
 
 ## 给 AI 的 10 个工具
