@@ -11,20 +11,18 @@
 
 ## 安装
 
-**从 GitHub Packages（npm）安装**（已发布 `@125870/dsh-session-hive`）：
+**从 npm 安装**（已发布 `dsh-session-hive`，无需登录）：
 
 ```bash
-# 1) 登录 GitHub Packages npm（需要一个有 read:packages 的 GitHub token）
-npm login --registry=https://npm.pkg.github.com --scope=@125870
-# 2) 在 DSH 的 profile 里安装（或 pnpm add）
-npm install @125870/dsh-session-hive --registry=https://npm.pkg.github.com
+npm install dsh-session-hive
+# 或 pnpm add dsh-session-hive
 ```
 
 然后在 profile 的 `cordis.patch.yml` 里加一行：
 
 ```yaml
 - id: session-hive
-  name: "@125870/dsh-session-hive"
+  name: "dsh-session-hive"
 ```
 
 **从源码安装**：把本目录放到 dsh 能解析的位置（或 `link:` 进 profile），同样在 `cordis.patch.yml` 里用上面的行，或者在插件管理里启用 `include:session-hive`。
