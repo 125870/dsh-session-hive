@@ -1167,36 +1167,85 @@ export function apply(ctx, config = {}) {
             dshCtx.dshGo.strip('hive-unread', (scope, emit, caps) => {
               let cancelled = false
               let lastText = ''
+              let pendingText = null
+              let pendingTimer = null
+              const sid = scope?.sessionId || ''
               try {
                 debugLog(`strip caps=${JSON.stringify(caps)} scope=${JSON.stringify(scope)}`)
               } catch {
                 /* ignore */
               }
-              const push = () => {
-                if (cancelled) return
+              const computeText = () => {
                 let text = '蜂巢'
                 try {
-                  const sid = scope?.sessionId
                   const digest = sid ? store.unreadDigest(sid) : []
                   const total = digest.reduce((n, d) => n + d.count, 0)
-                  const groups = store.listGroups()
-                  if (total > 0) text = `蜂巢·${total} 条群消息未读`
-                  else if (groups.length) text = `蜂巢·${groups.length} 个群`
-                  else text = '蜂巢·还没建群'
+                  // 没给会话 scope 时不显示任何数字（否则会和无 scope 的订阅来回换数字，看起来像上下跳）
+                  if (sid && total > 0) text = `蜂巢·${total} 条群消息未读`
+                  else if (sid) text = '蜂巢'
+                  else text = '蜂巢'
                 } catch {
                   /* ignore */
                 }
                 if (text.length > 24) text = `${text.slice(0, 23)}…`
-                if (text === lastText) return
+                return text
+              }
+              const flush = () => {
+                if (cancelled) return
+                const text = pendingText
+                pendingText = null
+                pendingTimer = null
+                if (text === null || text === lastText) return
                 lastText = text
+                try {
+                  debugLog(`strip emit scope=${sid.slice(0, 15)} text=${text}`)
+                } catch {
+                  /* ignore */
+                }
                 emit({ text, icon: 'chat' })
               }
-              push()
+              // 数字变化后等一小会儿再推，避免消息一阵一阵地来、数字跟着上下跳
+              const push = () => {
+                if (cancelled) return
+                const text = computeText()
+                if (text === lastText) {
+                  if (pendingTimer !== null) {
+                    clearTimeout(pendingTimer)
+                    pendingTimer = null
+                    pendingText = null
+                  }
+                  return
+                }
+                if (pendingTimer !== null && text === pendingText) return
+                pendingText = text
+                if (pendingTimer !== null) clearTimeout(pendingTimer)
+                pendingTimer = setTimeout(() => {
+                  pendingTimer = null
+                  flush()
+                }, 1000)
+                pendingTimer.unref?.()
+              }
+              // 首次订阅立刻给一次（别等防抖），之后每 2 秒算一次
+              lastText = computeText()
+              try {
+                debugLog(`strip init scope=${sid.slice(0, 15)} text=${lastText}`)
+              } catch {
+                /* ignore */
+              }
+              emit({ text: lastText, icon: 'chat' })
               const timer = setInterval(push, 2000)
               timer.unref?.()
               return () => {
                 cancelled = true
                 clearInterval(timer)
+                if (pendingTimer !== null) clearTimeout(pendingTimer)
+                pendingTimer = null
+                pendingText = null
+                try {
+                  debugLog(`strip cleanup scope=${sid.slice(0, 15)}`)
+                } catch {
+                  /* ignore */
+                }
               }
             })
           } catch (error) {
