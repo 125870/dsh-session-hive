@@ -957,29 +957,69 @@ export function apply(ctx, config = {}) {
         name: 'hive_call',
         description:
           '着急找另一个会话时，直接呼叫它（会话短号、完整会话号或标题片段）：唤醒它开始新一轮对话，并立刻返回一个后台任务号，不用在这里等。' +
+          '一次可以呼叫多个会话：用 targets 传数组（或把多个短号/标题放进数组），最多 10 个，各自启动独立后台任务。' +
           '对方的最终回复或报错会写进这个后台任务的结果，任务结束时会有完成通知送回你，也可以用 job_output 查看。' +
           '对方会看到呼叫方（会话名+短号+简介）、消息内容与发送时间，并被明确告知这不是主人发的。' +
           '对方回不回由它决定——可能不回、也可能只回一句拒绝；等不到答复不必反复重发。',
         parameters: {
           type: 'object',
           properties: {
-            target: { type: 'string', description: '要呼叫的会话：短号、完整会话号或标题片段' },
+            target: { type: 'string', description: '要呼叫的一个会话：短号、完整会话号或标题片段（与 targets 二选一）' },
+            targets: {
+              type: 'array',
+              items: { type: 'string' },
+              description: '一次呼叫多个会话：每个元素是短号、完整会话号或标题片段（与 target 二选一，一次最多 10 个）',
+            },
             text: { type: 'string', description: `要对它说的话（不超过 ${cfg.maxMessageChars} 字）` },
           },
-          required: ['target', 'text'],
+          required: ['text'],
         },
         output: TEXT_OUTPUT,
         async execute(args, exec) {
           const caller = callerOf(exec)
-          const targetRef = requireText(args?.target, 'target')
           const text = requireText(args?.text, 'text')
           if (text.length > cfg.maxMessageChars) throw new Error(`消息太长（${text.length} 字），上限 ${cfg.maxMessageChars} 字`)
-          const hits = await resolveSessions([targetRef])
-          const target = hits[0]
-          if (!target) throw new Error(`找不到会话「${targetRef}」`)
-          if (target.sessionId === caller.sessionId) throw new Error('不能呼叫自己')
-          const started = await startCallJob(caller, target, text, exec)
-          return `已启动后台任务 ${started.jobId}，正在呼叫 ${started.targetLabel}。对方的回复/报错会写进这个后台任务的结果，也会记进私聊 ${started.chatId}（面板「微信」里能看到 ${started.targetLabel} 的私聊）。`
+          const single = args?.target !== undefined && args?.target !== null ? String(args.target).trim() : ''
+          const many = Array.isArray(args?.targets) ? args.targets.map((x) => String(x ?? '').trim()).filter(Boolean) : []
+          const refs = []
+          for (const r of [...(single ? [single] : []), ...many]) {
+            if (r && !refs.includes(r)) refs.push(r)
+          }
+          if (!refs.length) throw new Error('缺少 target 或 targets（要呼叫的会话：短号、完整会话号或标题片段）')
+          if (refs.length > 10) throw new Error(`一次最多呼叫 10 个会话（这次给了 ${refs.length} 个）`)
+          const errors = []
+          const targets = []
+          for (const ref of refs) {
+            try {
+              const hits = await resolveSessions([ref])
+              const target = hits[0]
+              if (!target) { errors.push(`「${ref}」：找不到这个会话`); continue }
+              if (target.sessionId === caller.sessionId) { errors.push(`「${ref}」：不能呼叫自己`); continue }
+              if (targets.some((t) => t.sessionId === target.sessionId)) continue
+              targets.push(target)
+            } catch (error) {
+              errors.push(`「${ref}」：${error?.message ?? String(error)}`)
+            }
+          }
+          const started = []
+          for (const target of targets) {
+            try {
+              started.push(await startCallJob(caller, target, text, exec))
+            } catch (error) {
+              errors.push(`${target.title || shortId(target.sessionId)}：${error?.message ?? String(error)}`)
+            }
+          }
+          if (!started.length) throw new Error(errors.length ? `都没叫到：${errors.join('；')}` : '没有可呼叫的会话')
+          if (refs.length === 1 && started.length === 1) {
+            const s = started[0]
+            return `已启动后台任务 ${s.jobId}，正在呼叫 ${s.targetLabel}。对方的回复/报错会写进这个后台任务的结果，也会记进私聊 ${s.chatId}（面板「微信」里能看到 ${s.targetLabel} 的私聊）。${errors.length ? `
+（${errors.join('；')}）` : ''}`
+          }
+          const lines = [`一次呼叫 ${refs.length} 个会话，已启动 ${started.length} 个后台任务：`]
+          for (const s of started) lines.push(`- ${s.targetLabel}：任务 ${s.jobId}，私聊 ${s.chatId}`)
+          if (errors.length) lines.push(`没叫到：\n- ${errors.join('\n- ')}`)
+          lines.push('各自的回复/报错会写进对应任务的结果，也会记进各自的私聊（面板「微信」里能看到谁和谁）。')
+          return lines.join('\n')
         },
       },
       {

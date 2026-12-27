@@ -436,3 +436,60 @@ test('简介的可见范围：@ 唤醒与呼叫注入里带发送者简介，hiv
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('hive_call：targets 一次呼叫多个会话，各自独立后台任务与私聊；个别找不到不影响其他', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'session-hive-idx-'))
+  const a = makeAgent('session-aaaa1111', '会话A')
+  const b = makeAgent('session-bbbb2222', '会话B')
+  const c = makeAgent('session-cccc3333', '会话C')
+  const { ctx, tools, cleanups, jobsList, jobOutputs } = mockHost([a, b, c])
+  try {
+    apply(ctx, { dataFile: join(dir, 'state.json'), callTimeoutMs: 5000 })
+    const replyLater = (x, turn, seqBase) => {
+      x.agent.followup = (msg) => {
+        x.delivered.followup.push(msg)
+        setTimeout(() => {
+          ctx.emitSession(x.agent.session, { seq: seqBase, type: 'turn/start', data: { turn } })
+          ctx.emitSession(x.agent.session, {
+            seq: seqBase + 1,
+            type: 'assistant/message',
+            data: { turn, step: 1, message: { role: 'assistant', content: [{ type: 'text', text: `来自${x.agent.session.title}` }] } },
+          })
+          ctx.emitSession(x.agent.session, { seq: seqBase + 2, type: 'turn/end', data: { turn, reason: { kind: 'completed' } } })
+        }, 5)
+      }
+    }
+    replyLater(b, 3, 300)
+    replyLater(c, 4, 400)
+    const started = await tools.get('hive_call').execute(
+      { targets: ['bbbb2222', 'cccc3333', '不存在的会话'], text: '都来一下' },
+      { agent: a.agent },
+    )
+    assert.match(started, /一次呼叫 3 个会话，已启动 2 个后台任务/)
+    assert.match(started, /bbbb2222/)
+    assert.match(started, /cccc3333/)
+    assert.match(started, /不存在的会话/)
+    assert.equal(b.delivered.followup.length, 1)
+    assert.equal(c.delivered.followup.length, 1)
+    assert.equal(b.delivered.followup[0].source.form, 'hive-call')
+    assert.equal(c.delivered.followup[0].source.form, 'hive-call')
+    // 等两条回复都回来
+    await new Promise((r) => setTimeout(r, 60))
+    const calls = jobsList.filter((j) => j.spec.kind === 'hive-call')
+    assert.equal(calls.length, 2)
+    for (const job of calls) {
+      const outcome = await job.hooks.done
+      assert.equal(outcome.status, 'completed')
+    }
+    assert.match(jobOutputs.join('\n'), /来自会话B/)
+    assert.match(jobOutputs.join('\n'), /来自会话C/)
+    const state = JSON.parse(readFileSync(join(dir, 'state.json'), 'utf8'))
+    assert.equal(Object.keys(state.privates).length, 2)
+    for (const p of Object.values(state.privates)) {
+      assert.equal(p.messages.length, 2)
+    }
+  } finally {
+    for (const cc of cleanups) cc()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
