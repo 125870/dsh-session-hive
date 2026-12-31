@@ -17,6 +17,13 @@ import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { HiveStore, OWNER_ID } from './store.js'
+const PKG_VERSION = (() => {
+  try {
+    return JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version || 'unknown'
+  } catch {
+    return 'unknown'
+  }
+})()
 import { createHivePanel, PANEL_ID } from './panel.js'
 
 export const name = 'session-hive'
@@ -71,7 +78,7 @@ export function apply(ctx, config = {}) {
       /* ignore */
     }
   }
-  debugLog(`apply：version=0.4.0，工具/面板开始注册（dataFile=${cfg.dataFile}）`)
+  debugLog(`apply：version=${PKG_VERSION}，工具/面板开始注册（dataFile=${cfg.dataFile}）`)
 
   /** 离线会话的标题与最近活跃时间：读 session_projcache 的每会话 json（带 mtime 缓存）。 */
   const titleCache = new Map()
