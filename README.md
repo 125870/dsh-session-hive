@@ -28,7 +28,7 @@ npm install dsh-session-hive
 **从源码安装**：把本目录放到 dsh 能解析的位置（或 `link:` 进 profile），同样在 `cordis.patch.yml` 里用上面的行，或者在插件管理里启用 `include:session-hive`。
 要求 `engines.dsh >= 0.3.0-rc.2`，dsh-go App 2.2.0 起有原生界面。
 
-## 给 AI 的 10 个工具
+## 给 AI 的 11 个工具
 
 | 工具 | 作用 |
 |---|---|
@@ -40,6 +40,7 @@ npm install dsh-session-hive
 | `hive_list()` | 看自己所在的群与未读数 |
 | `hive_leave(group, dissolve?)` | 退群；建群者可解散 |
 | `hive_call(target \| targets, text)` | 跨会话呼叫：返回后台任务号；自动建立/沿用私聊；`targets` 可传数组一次呼叫多个（最多 10 个） |
+| `hive_decline(reason?)` | 被 `hive_call` 呼叫时**明确拒答**（不用写文字）：呼叫方立刻看到「对方拒绝回答」 |
 | `hive_status(target?)` | 查会话实时状态：在线/离线、空闲/运行中、正在调用的工具、是否被呼叫、未读群消息数 |
 | `hive_profile(bio?)` | 写/看自己的简介（≤200 字）；不传是查看，传空串清空 |
 

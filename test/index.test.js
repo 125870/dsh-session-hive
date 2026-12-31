@@ -81,7 +81,7 @@ function mockHost(agents) {
   return { ctx, tools, contexts, cleanups, jobsList, jobOutputs }
 }
 
-test('注册 10 个工具；建群→发言不唤醒成员→读回历史，成员自动带头像', async () => {
+test('注册 11 个工具；建群→发言不唤醒成员→读回历史，成员自动带头像', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'session-hive-idx-'))
   const a = makeAgent('session-aaaa1111', '会话A')
   const b = makeAgent('session-bbbb2222', '会话B')
@@ -90,7 +90,7 @@ test('注册 10 个工具；建群→发言不唤醒成员→读回历史，成�
     apply(ctx, { dataFile: join(dir, 'state.json') })
     assert.deepEqual(
       [...tools.keys()].sort(),
-      ['hive_call', 'hive_create', 'hive_invite', 'hive_leave', 'hive_list', 'hive_profile', 'hive_read', 'hive_send', 'hive_sessions', 'hive_status'],
+      ['hive_call', 'hive_create', 'hive_decline', 'hive_invite', 'hive_leave', 'hive_list', 'hive_profile', 'hive_read', 'hive_send', 'hive_sessions', 'hive_status'],
     )
 
     const sessionsOut = await tools.get('hive_sessions').execute({}, { agent: a.agent })
@@ -494,7 +494,7 @@ test('hive_call：targets 一次呼叫多个会话，各自独立后台任务与
   }
 })
 
-test('hive_call：对方什么都不回（这一轮没有文字）→ 立即以「对方拒绝回答」结束，不等超时', async () => {
+test('hive_call：这一轮没有文字回复时如实记为「没有文字回复」，不算拒绝', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'session-hive-idx-'))
   const a = makeAgent('session-aaaa1111', '会话A')
   const b = makeAgent('session-bbbb2222', '会话B')
@@ -512,15 +512,44 @@ test('hive_call：对方什么都不回（这一轮没有文字）→ 立即以�
     assert.match(started, /已启动后台任务/)
     const outcome = await jobsList.at(-1).hooks.done
     assert.equal(outcome.status, 'completed')
+    assert.equal(outcome.detail, '没有文字回复')
+    const out = jobOutputs.join('\n')
+    assert.match(out, /没有给出文字回复/)
+    assert.doesNotMatch(out, /拒绝回答/)
+  } finally {
+    for (const cc of cleanups) cc()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('hive_decline：被呼叫方用工具明确拒答，呼叫任务立刻以「对方拒绝回答」结束', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'session-hive-idx-'))
+  const a = makeAgent('session-aaaa1111', '会话A')
+  const b = makeAgent('session-bbbb2222', '会话B')
+  const { ctx, tools, cleanups, jobsList, jobOutputs } = mockHost([a, b])
+  try {
+    apply(ctx, { dataFile: join(dir, 'state.json'), callTimeoutMs: 30000 })
+    b.agent.followup = (msg) => { b.delivered.followup.push(msg) }
+    const started = await tools.get('hive_call').execute({ target: 'bbbb2222', text: '帮个忙？' }, { agent: a.agent })
+    assert.match(started, /已启动后台任务/)
+    // 被呼叫方直接调 hive_decline（不用写文字）
+    const declined = await tools.get('hive_decline').execute({ reason: '现在没空' }, { agent: b.agent })
+    assert.match(declined, /已拒绝这次呼叫/)
+    assert.match(declined, /对方拒绝回答/)
+    const outcome = await jobsList.at(-1).hooks.done
+    assert.equal(outcome.status, 'completed')
     assert.equal(outcome.detail, '对方拒绝回答')
     const out = jobOutputs.join('\n')
     assert.match(out, /对方拒绝回答/)
-    assert.match(out, /拒绝回答（这一轮没有给出任何文字）/)
-    // 注入消息里也要写清「什么都不用说」也算拒绝
-    assert.match(b.delivered.followup[0].content[0].text, /不想回就什么都不用说/)
+    assert.match(out, /现在没空/)
     const state = JSON.parse(readFileSync(join(dir, 'state.json'), 'utf8'))
     const priv = Object.values(state.privates)[0]
-    assert.match(priv.messages.at(-1).text, /对方拒绝回答/)
+    assert.match(priv.messages.at(-1).text, /对方拒绝回答：现在没空/)
+    // 没有被呼叫时调用会报错
+    await assert.rejects(
+      () => tools.get('hive_decline').execute({}, { agent: a.agent }),
+      /现在没有正在等你的 hive_call 呼叫/,
+    )
   } finally {
     for (const cc of cleanups) cc()
     rmSync(dir, { recursive: true, force: true })
