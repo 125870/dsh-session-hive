@@ -493,3 +493,36 @@ test('hive_call：targets 一次呼叫多个会话，各自独立后台任务与
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('hive_call：对方什么都不回（这一轮没有文字）→ 立即以「对方拒绝回答」结束，不等超时', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'session-hive-idx-'))
+  const a = makeAgent('session-aaaa1111', '会话A')
+  const b = makeAgent('session-bbbb2222', '会话B')
+  const { ctx, tools, cleanups, jobsList, jobOutputs } = mockHost([a, b])
+  try {
+    apply(ctx, { dataFile: join(dir, 'state.json'), callTimeoutMs: 30000 })
+    b.agent.followup = (msg) => {
+      b.delivered.followup.push(msg)
+      setTimeout(() => {
+        ctx.emitSession(b.agent.session, { seq: 500, type: 'turn/start', data: { turn: 5 } })
+        ctx.emitSession(b.agent.session, { seq: 501, type: 'turn/end', data: { turn: 5, reason: { kind: 'completed' } } })
+      }, 5)
+    }
+    const started = await tools.get('hive_call').execute({ target: 'bbbb2222', text: '说句话？' }, { agent: a.agent })
+    assert.match(started, /已启动后台任务/)
+    const outcome = await jobsList.at(-1).hooks.done
+    assert.equal(outcome.status, 'completed')
+    assert.equal(outcome.detail, '对方拒绝回答')
+    const out = jobOutputs.join('\n')
+    assert.match(out, /对方拒绝回答/)
+    assert.match(out, /拒绝回答（这一轮没有给出任何文字）/)
+    // 注入消息里也要写清「什么都不用说」也算拒绝
+    assert.match(b.delivered.followup[0].content[0].text, /不想回就什么都不用说/)
+    const state = JSON.parse(readFileSync(join(dir, 'state.json'), 'utf8'))
+    const priv = Object.values(state.privates)[0]
+    assert.match(priv.messages.at(-1).text, /对方拒绝回答/)
+  } finally {
+    for (const cc of cleanups) cc()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

@@ -1,6 +1,6 @@
 {
   "name": "dsh-session-hive",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "type": "module",
   "description": "给 DSH 内部的会话之间拉群：建群、拉人、发言，未读卡显示在各会话上下文里，并附一个微信式的 dsh-go 原生面板。",
   "exports": {
